@@ -1,0 +1,27 @@
+# Revolut Business mapping: what `accountant receipt show <id> --for revolut` returns as label and
+# comment. One entry per taxonomy id (packs/_common/taxonomy.yaml); a test fails on a missing or
+# unknown id.
+# label: Revolut expense category to select; override per taxonomy id with providers.revolut.labels
+#   in accountant.yaml. null = keep the category Revolut detected (it serves
+#   Revolut's analytics, not the books). Categories are defined per Revolut account.
+# comment_template: English "Description" (about 50 characters); the skill translates it into
+#   preferences.output_language. Placeholders: {short_description}, {merchant}, {category_label}.
+# Account numbers stay out of this file: gl_account comes from the record (country pack).
+provider: revolut
+mapping_version: "1"
+categories:
+  restaurant: { label: null, comment_template: "{short_description}" }
+  groceries: { label: null, comment_template: "Groceries {merchant}" }
+  it-equipment: { label: null, comment_template: "{short_description} - IT equipment" }
+  software-saas: { label: null, comment_template: "{short_description}" }
+  supplies: { label: null, comment_template: "{short_description}" }
+  furniture: { label: null, comment_template: "{short_description} - furniture" }
+  travel-transport: { label: null, comment_template: "{short_description}" }
+  travel-accommodation: { label: null, comment_template: "{short_description}" }
+  travel-parking: { label: null, comment_template: "{short_description}" }
+  telecom: { label: null, comment_template: "{short_description}" }
+  energy: { label: null, comment_template: "{short_description}" }
+  professional-fees: { label: null, comment_template: "{short_description}" }
+  training: { label: null, comment_template: "{short_description}" }
+  press-subscription: { label: null, comment_template: "{short_description}" }
+  miscellaneous: { label: null, comment_template: "{short_description} ({merchant})" }

@@ -1,0 +1,58 @@
+# Example accountant.yaml (generic placeholder data).
+# Manage it with `accountant config get|set|check`, not by hand-parsing.
+# Settled decisions and open questions are NOT stored here: see `records` at the bottom.
+schema_version: 1
+country: FR
+
+company:
+  legal_name: ACME SARL
+  legal_form: SARL
+  siren: "732829320"   # placeholder (valid Luhn)
+  activity:
+    description: Software consulting
+  employees: false
+  manager_status: tns_majority
+
+fiscal:
+  currency: EUR
+  year_end: { month: 12, day: 31 }
+  tax_regime: is_simplified
+  vat_regime: ca3_quarterly
+
+operator:
+  role: owner_manager
+  expertise: informed
+
+preferences:
+  output_language: en
+  conversation_language: match_user
+  confirmation: external_writes
+
+accounting_firm:
+  name: Example Accounting Firm
+  channel: email
+
+providers:
+  tiime: { enabled: true }
+  revolut: { enabled: false }
+
+# Recurring merchants, matched against receipts by name, VAT number, SIREN, then aliases (case, accents,
+# punctuation and legal forms such as SAS or GmbH are ignored). category, gl_account and vat_rate_pct are
+# checked against the country pack by `accountant config check`.
+known_merchants:
+  - id: example-cloud-provider
+    name: Example Cloud Provider
+    aliases: [EXAMPLE CLOUD, ExampleCloud Ltd]
+    country: IE
+    category: software-saas
+    gl_account: "651100"
+    reverse_charge: true
+    business_link: Hosting of the company's client projects.
+
+# Where the records live (workspace-relative paths, no absolute path, no `..`). Both keys are optional and
+# default to the values shown, so this block can be omitted. Keeping them out of this file keeps it a stable,
+# rarely edited profile. The files are created by the first `accountant config add ...`; a missing file is an
+# empty list.
+records:
+  decisions: decisions.yaml            # settled accounting/tax positions (see examples/decisions.example.yaml)
+  open_questions: open-questions.yaml  # questions still to settle (see examples/open-questions.example.yaml)

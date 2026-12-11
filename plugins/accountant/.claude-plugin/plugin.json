@@ -1,0 +1,9 @@
+{
+  "name": "accountant",
+  "version": "0.3.0",
+  "description": "Manage a company accountant workspace (country packs: FR, generic): describe company receipts/invoices into validated records through the accountant CLI, enrich them, dispatch an inbox, push to Tiime/Revolut.",
+  "author": { "name": "Gérard Paligot" },
+  "license": "MIT",
+  "repository": "https://github.com/GerardPaligot/accountant-toolkit",
+  "keywords": ["accounting", "bookkeeping", "revolut", "tiime"]
+}

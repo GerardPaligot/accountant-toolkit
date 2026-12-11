@@ -1,0 +1,28 @@
+# Tiime mapping: what `accountant receipt show <id> --for tiime` returns as label and comment.
+# One entry per taxonomy id (packs/_common/taxonomy.yaml); a test fails on a missing or unknown id.
+# label: defaults to confirm. Labels are defined per Tiime account; these are the usual ones (Tiime
+#   UI vocabulary, kept verbatim). Override them per taxonomy id with providers.tiime.labels in
+#   accountant.yaml. null = no default: the skill keeps the label Tiime suggests or asks the user.
+#   The skill never creates a label without confirmation.
+# comment_template: English "Commentaire Facture"; the skill translates it into
+#   preferences.output_language. Placeholders: {short_description}, {merchant}, {category_label}.
+#   Descriptive only: tax caveats belong in the record alerts, not in the provider comment.
+# Account numbers stay out of this file: gl_account comes from the record (country pack).
+provider: tiime
+mapping_version: "1"
+categories:
+  restaurant: { label: RESTAURANT, comment_template: "{short_description}" }
+  groceries: { label: null, comment_template: "{short_description} ({merchant})" }
+  it-equipment: { label: PETITS MATERIELS ET FOURNITURES, comment_template: "{short_description}" }
+  software-saas: { label: LOGICIELS, comment_template: "{short_description}" }
+  supplies: { label: FOURNITURES BUREAU, comment_template: "{short_description}" }
+  furniture: { label: null, comment_template: "{short_description} - furniture" }
+  travel-transport: { label: null, comment_template: "{short_description}" }
+  travel-accommodation: { label: HOTEL, comment_template: "{short_description}" }
+  travel-parking: { label: PARKING, comment_template: "{short_description}" }
+  telecom: { label: TELEPHONIE, comment_template: "{short_description}" }
+  energy: { label: ENERGIE, comment_template: "{short_description}" }
+  professional-fees: { label: HONORAIRES, comment_template: "{short_description}" }
+  training: { label: FORMATION, comment_template: "{short_description}" }
+  press-subscription: { label: null, comment_template: "{short_description}" }
+  miscellaneous: { label: null, comment_template: "{short_description} ({merchant})" }

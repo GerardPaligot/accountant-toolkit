@@ -1,0 +1,110 @@
+schema_version: 2
+id: rcp_3f9a1c2b7d4e
+status: validated
+review_reasons: []
+created_at: 2026-11-15T09:12:00Z
+updated_at: 2026-11-15T09:14:30Z
+file:
+  name: 2026-11-14_bistro-example.pdf
+  original_name: scan-0042.pdf
+  sha256: 3f9a1c2b7d4e0000000000000000000000000000000000000000000000000000
+  bytes: 182044
+  pages: 1
+  mime: application/pdf
+document_type: till_receipt
+merchant:
+  name: Bistro Example SAS
+  trade_name: Bistro Example
+  country: FR
+  region: domestic
+  siren: "732829320"
+  siret: "73282932000074"
+  vat_number: FR44732829320
+  registration: null
+  address: 1 rue Exemple, 75000 Paris
+  marketplace: null
+  known_merchant: null
+document:
+  date: 2026-11-14
+  time: 12:41
+  number: T-1187
+  payment_reference: null
+  order_reference: null
+amounts:
+  currency: EUR
+  total_incl_tax: 56
+  total_excl_tax: 50
+  discounts: null
+  rounding: null
+  vat_lines:
+    - rate_pct: 10
+      base_excl_tax: 40
+      amount: 4
+    - rate_pct: 20
+      base_excl_tax: 10
+      amount: 2
+  payment_method: card
+lines:
+  - description: Lunch menu x2
+    quantity: 2
+    unit_price: 22
+    total_excl_tax: 40
+    total_incl_tax: 44
+    vat_rate_pct: 10
+  - description: Wine by the glass x2
+    quantity: 2
+    unit_price: 6
+    total_excl_tax: 10
+    total_incl_tax: 12
+    vat_rate_pct: 20
+fx: null
+provenance:
+  source: llm-extraction
+  extraction_file: 2026-11-14_bistro-example.extraction.json
+  extractor:
+    model: example-model
+    run_at: 2026-11-15T09:12:00Z
+  confidence:
+    overall: 0.93
+    fields:
+      total_incl_tax: 0.99
+  judgment:
+    model: example-model
+    run_at: 2026-11-15T09:14:30Z
+    inputs_fingerprint: sha256:abc123
+    pack_version: "2026.1"
+judgment:
+  category: restaurant
+  short_description: Client lunch
+  details: []
+  gl_account:
+    number: "625710"
+    label: Réceptions
+    source: pack_default
+  corporate_tax:
+    status: yes
+    reason: Business meal with a client, purpose recorded.
+    references:
+      - cgi-39-1
+  vat:
+    status: yes
+    recoverable_amount: 6
+    reason: null
+    reverse_charge: false
+  fixed_asset:
+    required: false
+    depreciation_years: null
+  business_context:
+    link: client meeting
+    guest: Client representative
+    reason: Project review
+    location: Paris
+  prior_decision: null
+  info_to_complete: []
+  summary: Client lunch, deductible, VAT recoverable.
+alerts: []
+duplicate_of: null
+duplicate_candidates: []
+resolutions: []
+notes: []
+sync: {}

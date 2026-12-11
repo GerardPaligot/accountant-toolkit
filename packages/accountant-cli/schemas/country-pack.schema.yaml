@@ -1,0 +1,205 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: country-pack.schema.yaml
+title: CountryPack
+description: >
+  Country pack (packages/accountant-cli/packs/<code>/pack.yaml): tax rules as
+  data. Selected by accountant.yaml `country`; unknown countries use `generic`.
+  The shared files in packs/_common and the provider mappings in
+  providers/<provider>.yaml are described in $defs.
+type: object
+additionalProperties: false
+required: [pack_version, country, tax_advice, vat, ids, chart_of_accounts, asset, alerts, references, judgment_guidance]
+properties:
+  pack_version: { type: string, minLength: 1, description: Part of the pass-2 inputs fingerprint. }
+  country: { type: string, pattern: '^([A-Z]{2}|\*)$', description: ISO2 country, or "*" for generic. }
+  tax_advice: { type: boolean, description: False for generic (structural checks only). }
+  vat:
+    type: object
+    additionalProperties: false
+    required: [domestic_rates, plausible_range_foreign, intra_eu_reverse_charge]
+    properties:
+      domestic_rates:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [rate_pct, label]
+          properties:
+            rate_pct: { type: number, minimum: 0, maximum: 100 }
+            label: { type: string, minLength: 1 }
+      plausible_range_foreign:
+        type: array
+        prefixItems: [{ type: number }, { type: number }]
+        minItems: 2
+        maxItems: 2
+        items: false
+      intra_eu_reverse_charge: { type: boolean }
+      recoverable_rules: { type: array, items: { type: string } }
+  ids:
+    type: object
+    additionalProperties: false
+    required: [merchant_id, vat_format]
+    properties:
+      company_id: { enum: [siren_luhn, none] }
+      merchant_id: { type: array, items: { enum: [siret_luhn, siren_luhn] } }
+      vat_format: { const: eu_table }
+  chart_of_accounts:
+    oneOf:
+      - type: "null"
+      - type: object
+        additionalProperties: false
+        required: [system, accounts, defaults]
+        properties:
+          system: { type: string, minLength: 1 }
+          accounts:
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [number, label, categories]
+              properties:
+                number: { type: string, pattern: '^[0-9A-Z]+$' }
+                label: { type: string, minLength: 1, description: Official title of the account; a toolkit label when parent is set. }
+                label_en: { type: string }
+                categories: { type: array, items: { type: string } }
+                asset: { type: boolean }
+                parent: { type: string, pattern: '^[0-9A-Z]+$', description: Official account this custom sub-account belongs to; absent for official accounts. }
+          defaults:
+            type: object
+            additionalProperties: { type: string }
+            description: Taxonomy id to account number.
+  asset:
+    oneOf:
+      - type: "null"
+      - type: object
+        additionalProperties: false
+        required: [threshold, basis, scope, currency]
+        properties:
+          threshold: { type: number, exclusiveMinimum: 0 }
+          basis: { enum: [excl_tax, incl_tax], description: Amount compared with the threshold; incl_tax is always used when the judgment says VAT is not recoverable. }
+          scope: { enum: [line, document] }
+          currency: { type: string, pattern: '^[A-Z]{3}$' }
+  alerts:
+    type: array
+    items: { $ref: '#/$defs/alert_def' }
+    description: Pack-specific alerts, added to the shared catalog in _common/checks.yaml.
+  references:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, citation]
+      properties:
+        id: { type: string, pattern: '^[a-z0-9-]+$' }
+        citation: { type: string, minLength: 1 }
+        url: { type: string }
+  judgment_guidance: { type: array, items: { type: string, minLength: 1 } }
+  tolerances: { $ref: '#/$defs/tolerances_override' }
+
+$defs:
+  alert_def:
+    type: object
+    additionalProperties: false
+    required: [code, severity, origin, description, tax_only]
+    properties:
+      code: { type: string, pattern: '^[A-Z][A-Z0-9_]*$' }
+      severity: { enum: [info, warning, critical] }
+      origin: { type: array, minItems: 1, items: { enum: [check, judgment] } }
+      description: { type: string, minLength: 1 }
+      resolved_by: { type: string }
+      resolvable:
+        type: boolean
+        description: >-
+          Whether `receipt enrich` may resolve the alert. Default: info and warning alerts are resolvable unless
+          an error-level check finding carries the code; critical alerts are not. Set true to allow a critical
+          alert that a person can settle without changing the facts (e.g. which duplicate is booked).
+      tax_only: { type: boolean }
+  tolerances_override:
+    type: object
+    additionalProperties: false
+    description: Check tolerances in major currency units (at least one minor unit is always allowed).
+    properties:
+      total_abs: { type: number, minimum: 0, description: Minimum absolute tolerance on totals. }
+      total_per_vat_line: { type: number, minimum: 0, description: Tolerance per VAT line on totals. }
+      vat_line_abs: { type: number, minimum: 0, description: Absolute part of the VAT line tolerance. }
+      vat_line_rel: { type: number, minimum: 0, description: Relative part of the VAT line tolerance (fraction of the base). }
+      lines_abs: { type: number, minimum: 0, description: Minimum absolute tolerance on the sum of lines. }
+      lines_per_line: { type: number, minimum: 0, description: Tolerance per itemized line. }
+      fx_rel: { type: number, minimum: 0, description: Allowed relative gap between original x rate and settlement. }
+      warning_band: { type: number, minimum: 1, description: A totals gap within band x tolerance is a warning when confidence is low. }
+      warning_band_confidence: { type: number, minimum: 0, maximum: 1, description: Confidence under which the warning band applies. }
+      low_confidence: { type: number, minimum: 0, maximum: 1, description: Below this overall confidence, LOW_EXTRACTION_CONFIDENCE. }
+  tolerances:
+    allOf: [{ $ref: '#/$defs/tolerances_override' }]
+    required: [total_abs, total_per_vat_line, vat_line_abs, vat_line_rel, lines_abs, lines_per_line, fx_rel, warning_band, warning_band_confidence, low_confidence]
+  checks_file:
+    type: object
+    additionalProperties: false
+    required: [tolerances, alerts]
+    description: packs/_common/checks.yaml, shared by every pack.
+    properties:
+      tolerances: { $ref: '#/$defs/tolerances' }
+      alerts: { type: array, items: { $ref: '#/$defs/alert_def' } }
+  taxonomy_file:
+    type: object
+    additionalProperties: false
+    required: [taxonomy_version, categories]
+    properties:
+      taxonomy_version: { type: string, minLength: 1 }
+      categories:
+        type: array
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required: [id, label_en]
+          properties:
+            id: { type: string, pattern: '^[a-z0-9-]+$' }
+            label_en: { type: string, minLength: 1 }
+  eu_vat_formats_file:
+    type: object
+    additionalProperties: false
+    required: [member_states, formats]
+    properties:
+      member_states:
+        type: array
+        uniqueItems: true
+        items: { type: string, pattern: '^[A-Z]{2}$' }
+        description: ISO2 codes of the EU member states.
+      formats:
+        type: object
+        description: VAT prefix to member state and number pattern (prefix included).
+        additionalProperties:
+          type: object
+          additionalProperties: false
+          required: [country, pattern]
+          properties:
+            country: { type: string, pattern: '^[A-Z]{2}$' }
+            pattern: { type: string, minLength: 1 }
+  provider_mapping_file:
+    type: object
+    additionalProperties: false
+    required: [provider, mapping_version, categories]
+    description: >
+      providers/<provider>.yaml, shipped with the CLI: what `receipt show --for <provider>`
+      puts in label and comment. One entry per taxonomy id (a test enforces it).
+    properties:
+      provider: { enum: [tiime, revolut] }
+      mapping_version: { type: string, minLength: 1, description: Bump it when a label or template changes. }
+      categories:
+        type: object
+        propertyNames: { pattern: '^[a-z0-9-]+$' }
+        additionalProperties:
+          type: object
+          additionalProperties: false
+          required: [label, comment_template]
+          properties:
+            label:
+              oneOf:
+                - type: "null"
+                - { type: string, minLength: 1 }
+              description: Provider label or category to select; null keeps the provider's own choice (the skill asks when it matters).
+            comment_template:
+              type: string
+              minLength: 1
+              description: "English comment; placeholders {short_description}, {merchant}, {category_label}. The skill translates it into preferences.output_language."

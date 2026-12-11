@@ -1,0 +1,14 @@
+# DEPRECATED - will be removed in a future release.
+#
+# The workspace is now found automatically: run commands from inside it (the
+# folder containing accountant.yaml), or set the ACCOUNTANT_WORKSPACE environment
+# variable. Resolution order: --workspace > ACCOUNTANT_WORKSPACE > walk up from the
+# current directory to accountant.yaml > this file (with a warning).
+# Create the workspace configuration with: accountant config init
+#
+# If you still need this file: copy it to workspace.properties (gitignored) and set the path.
+# It is replaced on plugin updates, which is one reason it is being removed.
+#
+# ACCOUNTANT_WORKSPACE: absolute path to your accounting workspace directory.
+#
+ACCOUNTANT_WORKSPACE=/path/to/my-accounting

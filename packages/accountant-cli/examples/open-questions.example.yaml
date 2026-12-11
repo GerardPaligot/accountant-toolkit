@@ -1,0 +1,7 @@
+# Example open-questions.yaml (generic placeholder data): the file linked from `records.open_questions` in accountant.yaml.
+# Questions still to settle. Manage it with `accountant config add|set|unset open_questions` (comments are preserved).
+schema_version: 1
+open_questions:
+  - id: Q-001
+    question: Does the new laptop follow the fixed-asset threshold?
+    raised: "2026-02-01"

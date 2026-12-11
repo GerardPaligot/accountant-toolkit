@@ -1,0 +1,397 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: receipt.schema.yaml
+title: ReceiptV2
+description: >
+  Receipt record v2: one YAML file per source document in receipts/YYYY-MM/.
+  Written only by the accountant CLI. Amounts are decimals in the document
+  currency (never strings). Explicit null or [] instead of omitted fields.
+type: object
+additionalProperties: false
+required: [schema_version, id, status, review_reasons, created_at, updated_at, file, document_type, merchant, document, amounts, lines, fx, provenance, judgment, alerts, duplicate_of, duplicate_candidates, resolutions, notes, sync]
+
+properties:
+  schema_version: { const: 2, description: Record format version. }
+  id:
+    type: string
+    pattern: '^rcp_[0-9a-f]{12,16}(-d[0-9]+)?$'
+    description: Stable id, "rcp_" + the first 12 (16 on collision) hex chars of file.sha256; "-dN" for a kept duplicate.
+  status: { $ref: '#/$defs/status' }
+  review_reasons:
+    type: array
+    items: { type: string, minLength: 1 }
+    description: Codes explaining needs_review; empty for every other status.
+  created_at: { $ref: '#/$defs/timestamp' }
+  updated_at: { $ref: '#/$defs/timestamp' }
+
+  file:
+    type: object
+    additionalProperties: false
+    required: [name, original_name, sha256, bytes, pages, mime]
+    description: The source document stored next to the record.
+    properties:
+      name: { type: string, minLength: 1, description: Current file name in the month folder. }
+      original_name: { type: string, minLength: 1, description: File name when it entered the inbox. }
+      sha256:
+        type: [string, "null"]
+        pattern: '^[0-9a-f]{64}$'
+        description: Lowercase hex SHA-256 of the source bytes; null only when missing is true.
+      bytes: { type: integer, minimum: 0, description: Source size in bytes. }
+      pages: { type: [integer, "null"], minimum: 1, description: Page count when known. }
+      mime: { type: string, minLength: 1, description: MIME type of the source. }
+      missing: { type: boolean, description: True for a migrated record whose source file is gone. }
+
+  document_type: { $ref: '#/$defs/document_type' }
+
+  merchant:
+    type: object
+    additionalProperties: false
+    required: [name, trade_name, country, region, siren, siret, vat_number, registration, address, marketplace, known_merchant]
+    description: The seller as printed on the document, plus CLI-derived fields.
+    properties:
+      name: { type: string, minLength: 1, description: Legal or canonical name (canonical when a known merchant matched). }
+      trade_name: { type: [string, "null"], description: Trading name when different from name. }
+      country: { $ref: '#/$defs/iso2_or_null', description: ISO 3166-1 alpha-2 country of the seller (best effort). }
+      region:
+        enum: [domestic, eu, non_eu, unknown]
+        description: CLI-computed position of the seller relative to the company's fiscal country.
+      siren: { type: [string, "null"], description: French company id (9 digits). }
+      siret: { type: [string, "null"], description: French establishment id (14 digits). }
+      vat_number: { type: [string, "null"], description: VAT number including its country prefix. }
+      registration: { type: [string, "null"], description: Trade register entry (RCS or foreign register). }
+      address: { type: [string, "null"], description: Postal address as printed. }
+      marketplace: { type: [string, "null"], description: Marketplace that sold or facilitated the sale. }
+      known_merchant: { type: [string, "null"], description: "Matched known_merchants[].id from accountant.yaml." }
+
+  document:
+    type: object
+    additionalProperties: false
+    required: [date, time, number, payment_reference, order_reference]
+    description: Document identity.
+    properties:
+      date: { $ref: '#/$defs/iso_date', description: Document (issue) date; drives the month folder. }
+      time: { type: [string, "null"], pattern: '^\d{2}:\d{2}(:\d{2})?$', description: Time printed on the document. }
+      number: { type: [string, "null"], description: Invoice or receipt number. }
+      payment_reference: { type: [string, "null"], description: Payment or transaction reference. }
+      order_reference: { type: [string, "null"], description: Order reference. }
+
+  amounts:
+    type: object
+    additionalProperties: false
+    required: [currency, total_incl_tax, total_excl_tax, discounts, rounding, vat_lines, payment_method]
+    description: Totals in the document currency. Credit notes carry negative amounts.
+    properties:
+      currency: { $ref: '#/$defs/currency' }
+      total_incl_tax: { $ref: '#/$defs/money', description: Total including tax. }
+      total_excl_tax: { $ref: '#/$defs/money', description: Total excluding tax. }
+      discounts: { $ref: '#/$defs/money_or_null', description: Discounts not already netted in the VAT bases. }
+      rounding: { $ref: '#/$defs/money_or_null', description: Cash rounding adjustment. }
+      vat_lines:
+        type: array
+        items: { $ref: '#/$defs/vat_line' }
+        description: One entry per VAT rate printed on the document.
+      payment_method: { $ref: '#/$defs/payment_method' }
+
+  lines:
+    type: array
+    items: { $ref: '#/$defs/line' }
+    description: Itemized lines when printed (may be empty).
+
+  fx:
+    description: Foreign-currency block; non-null exactly when amounts.currency differs from the company's fiscal currency.
+    oneOf:
+      - type: "null"
+      - $ref: '#/$defs/fx'
+
+  provenance:
+    type: object
+    additionalProperties: false
+    required: [source, extraction_file, extractor, confidence, judgment]
+    description: Where the record's data came from.
+    properties:
+      source: { enum: [llm-extraction, migrated-v1, manual], description: Origin of the facts. }
+      extraction_file: { type: [string, "null"], description: Sibling raw pass-1 JSON (<base>.extraction.json). }
+      extractor:
+        type: object
+        additionalProperties: false
+        required: [model, run_at]
+        properties:
+          model: { type: [string, "null"], description: Model that ran pass 1 (self-reported). }
+          run_at: { $ref: '#/$defs/timestamp_or_null' }
+      confidence:
+        type: object
+        additionalProperties: false
+        required: [overall, fields]
+        properties:
+          overall: { type: [number, "null"], minimum: 0, maximum: 1, description: Overall extraction confidence (0..1). }
+          fields:
+            type: object
+            additionalProperties: { type: number, minimum: 0, maximum: 1 }
+            description: Per-field confidence keyed by dotted path.
+      judgment:
+        description: Pass-2 provenance; null until judged.
+        oneOf:
+          - type: "null"
+          - type: object
+            additionalProperties: false
+            required: [model, run_at, inputs_fingerprint, pack_version]
+            properties:
+              model: { type: [string, "null"] }
+              run_at: { $ref: '#/$defs/timestamp' }
+              inputs_fingerprint: { type: string, minLength: 1, description: Hash of the pass-2 inputs (detects stale judgments). }
+              pack_version: { type: string, minLength: 1, description: Country pack version used. }
+              rejudge_requested: { type: boolean, description: Set by `receipt enrich` with rejudge true; the judgment counts as stale until the next `receipt judge`. }
+
+  judgment:
+    description: Pass-2 judgment applied by the CLI; null while status is extracted.
+    oneOf:
+      - type: "null"
+      - $ref: '#/$defs/applied_judgment'
+
+  alerts:
+    type: array
+    items: { $ref: '#/$defs/alert' }
+    description: Open alerts; codes come from the active country pack catalog.
+
+  duplicate_of: { type: [string, "null"], pattern: '^rcp_[0-9a-f]{12,16}(-d[0-9]+)?$', description: Id of the record this one duplicates (same bytes); excluded from totals. }
+  duplicate_candidates:
+    type: array
+    items: { type: string, pattern: '^rcp_[0-9a-f]{12,16}(-d[0-9]+)?$' }
+    description: Ids of likely duplicates (fuzzy match); warning only.
+  resolutions:
+    type: array
+    description: Alerts resolved by the user, kept for audit.
+    items:
+      type: object
+      additionalProperties: false
+      required: [alert_code, resolution, at, by]
+      properties:
+        alert_code: { type: string, minLength: 1 }
+        resolution: { type: string, minLength: 1 }
+        at: { $ref: '#/$defs/timestamp' }
+        by: { type: string, minLength: 1 }
+  notes:
+    type: array
+    items: { type: string }
+    description: Free notes provided after extraction.
+  sync:
+    $ref: '#/$defs/sync'
+
+allOf:
+  - if: { properties: { status: { const: needs_review } }, required: [status] }
+    then: { properties: { review_reasons: { minItems: 1 } } }
+    else: { properties: { review_reasons: { maxItems: 0 } } }
+  - if: { properties: { status: { const: extracted } }, required: [status] }
+    then: { properties: { judgment: { type: "null" } } }
+  - if: { properties: { status: { enum: [validated, filed, synced] } }, required: [status] }
+    then: { properties: { judgment: { type: object } } }
+  - if: { properties: { file: { properties: { sha256: { type: "null" } }, required: [sha256] } } }
+    then: { properties: { file: { required: [missing], properties: { missing: { const: true } } } } }
+  # A judgment and its provenance are written together: both null or both set.
+  - if: { properties: { judgment: { type: "null" } }, required: [judgment] }
+    then: { properties: { provenance: { properties: { judgment: { type: "null" } } } } }
+    else: { properties: { provenance: { properties: { judgment: { type: object } } } } }
+  # filed (and later): no open critical alert and nothing left to complete (section 2.6).
+  - if: { properties: { status: { enum: [filed, synced] } }, required: [status] }
+    then:
+      properties:
+        alerts: { items: { properties: { severity: { enum: [info, warning] } } } }
+        judgment: { properties: { info_to_complete: { maxItems: 0 } } }
+
+$defs:
+  status:
+    enum: [extracted, validated, filed, synced, needs_review]
+    description: Lifecycle state, recomputed by the CLI after every write.
+  document_type:
+    enum: [till_receipt, invoice, receipt, credit_note, statement, other]
+    description: Kind of document.
+  payment_method:
+    enum: [card, bank_transfer, cash, meal_voucher, direct_debit, paypal, other, null]
+    description: How the document was paid, when printed.
+  tax_status:
+    enum: ["yes", "no", conditional, not_applicable, not_assessed]
+  severity:
+    enum: [info, warning, critical]
+  iso2_or_null:
+    type: [string, "null"]
+    pattern: '^[A-Z]{2}$'
+  currency:
+    type: string
+    pattern: '^[A-Z]{3}$'
+    description: ISO 4217 currency code.
+  money:
+    type: number
+    minimum: -1000000000000
+    maximum: 1000000000000
+    description: Decimal amount, at most the currency's minor-unit digits, within +/-1e12 (finite).
+  money_or_null:
+    type: [number, "null"]
+    minimum: -1000000000000
+    maximum: 1000000000000
+  iso_date:
+    type: string
+    pattern: '^\d{4}-\d{2}-\d{2}$'
+  iso_date_or_null:
+    type: [string, "null"]
+    pattern: '^\d{4}-\d{2}-\d{2}$'
+  timestamp:
+    type: string
+    pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$'
+    format: date-time
+    description: ISO 8601 UTC timestamp (a real calendar date and time).
+  timestamp_or_null:
+    type: [string, "null"]
+    pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$'
+    format: date-time
+  vat_line:
+    type: object
+    additionalProperties: false
+    required: [rate_pct, base_excl_tax, amount]
+    properties:
+      rate_pct: { type: number, description: VAT rate in percent. }
+      base_excl_tax: { $ref: '#/$defs/money', description: Taxable base excluding tax. }
+      amount: { $ref: '#/$defs/money', description: VAT amount. }
+  line:
+    type: object
+    additionalProperties: false
+    required: [description, quantity, unit_price, total_excl_tax, total_incl_tax, vat_rate_pct]
+    properties:
+      description: { type: string, minLength: 1 }
+      quantity: { type: [number, "null"] }
+      unit_price: { $ref: '#/$defs/money_or_null' }
+      total_excl_tax: { $ref: '#/$defs/money_or_null' }
+      total_incl_tax: { $ref: '#/$defs/money_or_null' }
+      vat_rate_pct: { type: [number, "null"] }
+  extraction_line:
+    type: object
+    additionalProperties: false
+    required: [description]
+    properties:
+      description: { type: string, minLength: 1 }
+      quantity: { type: [number, "null"] }
+      unit_price: { type: [number, "null"] }
+      total_excl_tax: { type: [number, "null"] }
+      total_incl_tax: { type: [number, "null"] }
+      vat_rate_pct: { type: [number, "null"] }
+  fx:
+    type: object
+    additionalProperties: false
+    required: [original_amount, original_currency, rate, settlement_amount, source, rate_date]
+    properties:
+      original_amount: { $ref: '#/$defs/money', description: Mirror of amounts.total_incl_tax. }
+      original_currency: { $ref: '#/$defs/currency', description: Mirror of amounts.currency. }
+      rate: { type: [number, "null"], exclusiveMinimum: 0, description: Fiscal-currency units per 1 unit of the original currency. }
+      settlement_amount: { $ref: '#/$defs/money_or_null', description: Amount charged in the fiscal currency; null when unknown. }
+      source: { enum: [document, bank, ecb, user, unknown], description: Where rate or settlement came from. }
+      rate_date: { $ref: '#/$defs/iso_date_or_null' }
+  applied_judgment:
+    type: object
+    additionalProperties: false
+    required: [category, short_description, details, gl_account, corporate_tax, vat, fixed_asset, business_context, prior_decision, info_to_complete, summary]
+    properties:
+      category: { type: string, pattern: '^[a-z0-9-]+$', description: Taxonomy id (packs/_common/taxonomy.yaml). }
+      short_description: { type: string, minLength: 1 }
+      details: { type: array, items: { type: string } }
+      gl_account:
+        type: object
+        additionalProperties: false
+        required: [number, label, source]
+        properties:
+          number: { type: [string, "null"], description: Account number from the pack chart; null without a chart. }
+          label: { type: [string, "null"] }
+          source: { enum: [known_merchant, pack_default, llm] }
+      corporate_tax:
+        type: object
+        additionalProperties: false
+        required: [status, reason, references]
+        properties:
+          status: { $ref: '#/$defs/tax_status' }
+          reason: { type: string }
+          references: { type: array, items: { type: string }, description: Reference ids from the pack. }
+      vat:
+        type: object
+        additionalProperties: false
+        required: [status, recoverable_amount, reason, reverse_charge]
+        properties:
+          status: { $ref: '#/$defs/tax_status' }
+          recoverable_amount: { $ref: '#/$defs/money_or_null' }
+          reason: { type: [string, "null"] }
+          reverse_charge: { type: [boolean, "null"] }
+      fixed_asset:
+        type: object
+        additionalProperties: false
+        required: [required, depreciation_years]
+        properties:
+          required: { type: boolean }
+          depreciation_years: { type: [number, "null"], minimum: 0 }
+      business_context:
+        type: object
+        additionalProperties: false
+        required: [link, guest, reason, location]
+        properties:
+          link: { type: [string, "null"] }
+          guest: { type: [string, "null"] }
+          reason: { type: [string, "null"] }
+          location: { type: [string, "null"] }
+      prior_decision:
+        oneOf:
+          - type: "null"
+          - type: object
+            additionalProperties: false
+            required: [id, position, date]
+            properties:
+              id: { type: string, minLength: 1, description: "decisions[].id." }
+              position: { type: string }
+              date: { $ref: '#/$defs/iso_date_or_null' }
+      info_to_complete:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [code, question]
+          properties:
+            code: { type: string, minLength: 1 }
+            question: { type: string, minLength: 1 }
+      summary: { type: string, minLength: 1, description: Written in preferences.output_language. }
+  alert:
+    type: object
+    additionalProperties: false
+    required: [code, severity, message, origin]
+    properties:
+      code: { type: string, pattern: '^[A-Z][A-Z0-9_]*$', description: Code from the pack alert catalog. }
+      severity: { $ref: '#/$defs/severity' }
+      message: { type: string, minLength: 1 }
+      origin: { enum: [check, judgment, enrich] }
+      evidence: { type: string }
+  sync:
+    type: object
+    additionalProperties: false
+    description: Per-provider sync state.
+    properties:
+      tiime: { $ref: '#/$defs/sync_state' }
+      revolut: { $ref: '#/$defs/sync_state' }
+  sync_state:
+    type: object
+    additionalProperties: false
+    required: [state, at, external_ref, note, blocker, pushed_fingerprint]
+    description: "synced needs at and external_ref; blocked needs a blocker."
+    allOf:
+      - if: { properties: { state: { const: synced } }, required: [state] }
+        then: { properties: { at: { type: string }, external_ref: { type: string, minLength: 1 } } }
+      - if: { properties: { state: { const: blocked } }, required: [state] }
+        then: { properties: { blocker: { type: object } } }
+    properties:
+      state: { enum: [pending, synced, blocked, skipped] }
+      at: { $ref: '#/$defs/timestamp_or_null' }
+      external_ref: { type: [string, "null"], description: "Provider id (transaction id, document id or URL)." }
+      note: { type: [string, "null"] }
+      blocker:
+        oneOf:
+          - type: "null"
+          - type: object
+            additionalProperties: false
+            required: [reason, requested_action, at]
+            properties:
+              reason: { type: string, minLength: 1 }
+              requested_action: { type: string, minLength: 1 }
+              at: { $ref: '#/$defs/timestamp' }
+      pushed_fingerprint: { type: [string, "null"], description: Hash of the provider projection last pushed. }

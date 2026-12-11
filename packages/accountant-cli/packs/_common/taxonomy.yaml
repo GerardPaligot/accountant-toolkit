@@ -1,0 +1,19 @@
+# Single expense category taxonomy shared by every pack, provider mapping and skill.
+# Ids are stable slugs; packs map them to accounts in chart_of_accounts.defaults.
+taxonomy_version: "1"
+categories:
+  - { id: restaurant, label_en: Restaurant and meals }
+  - { id: groceries, label_en: Groceries and food }
+  - { id: it-equipment, label_en: IT equipment }
+  - { id: software-saas, label_en: Software and SaaS subscriptions }
+  - { id: supplies, label_en: Office supplies }
+  - { id: furniture, label_en: Furniture }
+  - { id: travel-transport, label_en: Travel - transport }
+  - { id: travel-accommodation, label_en: Travel - accommodation }
+  - { id: travel-parking, label_en: Travel - parking and tolls }
+  - { id: telecom, label_en: Telecom and internet }
+  - { id: energy, label_en: Energy and utilities }
+  - { id: professional-fees, label_en: Professional fees }
+  - { id: training, label_en: Training and events }
+  - { id: press-subscription, label_en: Press and documentation }
+  - { id: miscellaneous, label_en: Miscellaneous }

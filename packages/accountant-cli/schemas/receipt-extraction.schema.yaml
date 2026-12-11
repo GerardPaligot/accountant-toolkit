@@ -1,0 +1,90 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: receipt-extraction.schema.yaml
+title: Extraction
+description: >
+  Pass-1 extraction contract: facts read from the document only (no category,
+  account, deductibility, alerts or opinions). Emitted by the host LLM as JSON
+  and passed to `accountant receipt add`. The CLI never invents a missing amount.
+type: object
+additionalProperties: false
+required: [extraction_version, document_type, merchant, document, amounts, confidence]
+properties:
+  extraction_version: { const: 1, description: Contract version. }
+  document_type: { $ref: 'receipt.schema.yaml#/$defs/document_type' }
+  merchant:
+    type: object
+    additionalProperties: false
+    required: [name]
+    properties:
+      name: { type: string, minLength: 1, description: Seller name as printed. }
+      trade_name: { type: [string, "null"] }
+      country: { $ref: 'receipt.schema.yaml#/$defs/iso2_or_null' }
+      siren: { type: [string, "null"] }
+      siret: { type: [string, "null"] }
+      vat_number: { type: [string, "null"] }
+      registration: { type: [string, "null"] }
+      address: { type: [string, "null"] }
+      marketplace: { type: [string, "null"] }
+  document:
+    type: object
+    additionalProperties: false
+    required: [date]
+    properties:
+      date: { $ref: 'receipt.schema.yaml#/$defs/iso_date' }
+      time: { type: [string, "null"], pattern: '^\d{2}:\d{2}(:\d{2})?$' }
+      number: { type: [string, "null"] }
+      payment_reference: { type: [string, "null"] }
+      order_reference: { type: [string, "null"] }
+  amounts:
+    type: object
+    additionalProperties: false
+    required: [currency, total_incl_tax, total_excl_tax, vat_lines]
+    properties:
+      currency: { $ref: 'receipt.schema.yaml#/$defs/currency' }
+      total_incl_tax: { type: number, description: Total including tax as printed. }
+      total_excl_tax: { type: [number, "null"], description: Total excluding tax; null when not printed. }
+      discounts: { type: [number, "null"] }
+      rounding: { type: [number, "null"] }
+      vat_lines:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [rate_pct, base_excl_tax, amount]
+          properties:
+            rate_pct: { type: number }
+            base_excl_tax: { type: [number, "null"], description: Null when the base is not printed. }
+            amount: { type: number }
+      payment_method: { $ref: 'receipt.schema.yaml#/$defs/payment_method' }
+  lines:
+    type: array
+    items: { $ref: 'receipt.schema.yaml#/$defs/extraction_line' }
+  fx:
+    description: Only what the document prints about the conversion.
+    oneOf:
+      - type: "null"
+      - type: object
+        additionalProperties: false
+        properties:
+          settlement_amount: { type: [number, "null"], description: "Amount charged in the company currency, when printed." }
+          rate: { type: [number, "null"], exclusiveMinimum: 0 }
+          rate_date: { $ref: 'receipt.schema.yaml#/$defs/iso_date_or_null' }
+  client_identity_on_document: { type: [string, "null"], description: Customer name printed on the document. }
+  confidence:
+    type: object
+    additionalProperties: false
+    required: [overall]
+    properties:
+      overall: { type: number, minimum: 0, maximum: 1, description: Honest overall confidence (not 1.0 by default). }
+      fields:
+        type: object
+        additionalProperties: { type: number, minimum: 0, maximum: 1 }
+  extractor:
+    type: object
+    additionalProperties: false
+    properties:
+      model: { type: string }
+  unreadable:
+    type: array
+    items: { type: string, minLength: 1 }
+    description: Dotted paths the extractor could not read.

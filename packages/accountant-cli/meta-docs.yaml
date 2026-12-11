@@ -1,0 +1,497 @@
+# Machine-readable index of the accountant workspace meta-documents.
+#
+# Describes the tracking, reference and index files produced/consumed by the skills,
+# so they can be rebuilt from scratch if lost, and so the skills can check their
+# presence/consistency.
+#
+# Out of scope (deliberately not listed): non-skill business docs such as
+# accountant notes, guides, conventions, strategies. Those docs are hand-written
+# and need no formalization. PROJECT.md is narrative only (never parsed); the
+# structured facts about the company live in accountant.yaml (entry
+# `workspace_config`), managed with `accountant config`.
+#
+# Path conventions
+# - `path` / `path_pattern` of index|document entries are relative to $WORKSPACE.
+# - `path` of reference entries and `skills[].path` are relative to the plugin
+#   (plugins/accountant/), except for entries with `bundled_with`, whose `path` is
+#   relative to that npm package (the receipt schemas ship with the CLI).
+# - `schema` names a file in `schemas/`: a workspace copy at `$WORKSPACE/schemas/<name>`
+#   wins, otherwise the schema bundled with `@gpaligot/accountant-cli` is used
+#   (resolved by file name).
+# - Shell commands use `$SKILL_DIR` (directory of the running SKILL.md) and
+#   ACCOUNTANT_WORKSPACE (resolution order: `resolveWorkspace()` in the CLI's
+#   src/workspace.ts; `accountant config path` prints the result).
+
+version: 14
+updated: '2026-12-11'
+
+# Type glossary
+# - reference   : normative file (schema, doctrine). Human source of truth, not
+#                 auto-regenerable. To be versioned and kept carefully.
+# - index       : derived file aggregating the content of a directory. Auto-regenerable
+#                 from the sources.
+# - document    : family of YAML records produced by a skill (receipt, accountant topic, …).
+#                 Identified by a path_pattern (regex) and validated against a formal schema.
+#
+# v14 points the workspace-resolution note at the CLI (the Python helpers are gone)
+# and describes agent memory without assuming one host.
+# v13 describes the provider skills as drivers of `accountant receipt show --for`
+# and `receipt sync`, with the provider mappings bundled in the CLI (providers/).
+# v12 describes the receipt skills as drivers of the `accountant receipt` CLI.
+# Since v11 the receipt sync state (Tiime, Revolut) lives in each receipt record
+# (`sync.tiime`, `sync.revolut`); the markdown tracking/blockers logs are listed
+# under `legacy_documents` (not validated): `accountant migrate` folds them into
+# the records and archives them under _archived/receipt-logs/.
+#
+# YAML validation (`accountant verify`, see src/verify.ts)
+# Each type=index|document entry can declare:
+#   - schema             : file name of a JSON Schema in schemas/<n>.schema.yaml (bundled, overridable per workspace)
+#   - path_pattern       : Python regex (re.match) applied to the workspace-relative path, for type=document
+#   - consistency_checks : list of cross-checks to run after schema validation
+# See skills/accountant-cli/SKILL.md for the detail.
+
+meta_documents:
+
+  # ─── Reference schema ─────────────────────────────────────────────────
+
+  - id: receipt_schema
+    path: schemas/receipt.schema.yaml
+    bundled_with: '@gpaligot/accountant-cli'
+    type: reference
+    format: yaml
+    purpose: >
+      Normative JSON Schema (draft 2020-12) of the receipt v2 records
+      (receipts/YYYY-MM/<name>.yaml, `schema_version: 2`). Readable form:
+      `accountant receipt schema --format md`; the extraction and judgment
+      schemas ship next to it (`--kind extraction|judgment`).
+    owner_skill: receipt-describe
+    consumed_by:
+      - receipt-describe
+      - receipt-enrich
+      - tiime-receipt-upload
+      - revolut-receipt-attach
+      - revolut-receipt-attach-cli
+    structure_summary: |
+      Top level: schema_version (2), id (rcp_<sha256[:12]>), status,
+      review_reasons, created_at, updated_at, file, document_type, merchant,
+      document, amounts, lines, fx, provenance, judgment, alerts,
+      duplicate_of, duplicate_candidates, resolutions, notes, sync.
+    regeneration:
+      strategy: not-automatic
+      steps: |
+        Bundled with the CLI: reinstall @gpaligot/accountant-cli. A workspace
+        copy in schemas/ overrides it (kept in step by `accountant migrate`).
+
+  # ─── Workspace configuration ──────────────────────────────────────────
+
+  - id: workspace_config
+    path: accountant.yaml
+    type: document
+    format: yaml
+    schema: schemas/accountant-config.schema.yaml
+    purpose: >
+      The one structured configuration of the workspace (company, fiscal
+      settings, operator, preferences, providers, ...). A stable, rarely edited
+      profile: settled decisions and open questions live in their own files
+      (`records.decisions`, `records.open_questions`, see below). Written and
+      read through `accountant config`; never hand-parsed by skills. Professional
+      data only, no secrets. Country-neutral: the French identifiers (siren,
+      siret, ape_code, manager_status) and enums apply only when `country: FR`;
+      other countries use free-text legal form and regimes and `registration_id`.
+    owner_skill: workspace-configure
+    consumed_by:
+      - project-bootstrap
+    consistency_checks:
+      - id: config_semantics
+
+  - id: workspace_decisions
+    path: decisions.yaml
+    type: document
+    format: yaml
+    optional: true
+    schema: schemas/accountant-decisions.schema.yaml
+    purpose: >
+      Settled accounting/tax positions (authoritative list), linked from
+      `records.decisions` of accountant.yaml (default path shown; a custom path
+      is honoured by the consistency check). Created by the first
+      `accountant config add decisions`; a missing file means no decision.
+      Read and written through `accountant config get|add|set|unset decisions`.
+    owner_skill: workspace-configure
+    consumed_by:
+      - receipt-describe
+      - receipt-enrich
+      - tiime-receipt-upload
+      - revolut-receipt-attach
+      - project-bootstrap
+    consistency_checks:
+      - id: records_semantics
+        args: { kind: decisions }
+
+  - id: workspace_open_questions
+    path: open-questions.yaml
+    type: document
+    format: yaml
+    optional: true
+    schema: schemas/accountant-open-questions.schema.yaml
+    purpose: >
+      Questions still to settle, linked from `records.open_questions` of
+      accountant.yaml (default path shown). Created by the first
+      `accountant config add open_questions`; a missing file means none.
+    owner_skill: workspace-configure
+    consumed_by:
+      - project-bootstrap
+    consistency_checks:
+      - id: records_semantics
+        args: { kind: open_questions }
+
+  # ─── Aggregated index ─────────────────────────────────────────────────
+
+  - id: receipt
+    type: document
+    format: yaml
+    path_pattern: '^receipts/\d{4}-\d{2}/[^_][^/]*\.yaml$'
+    schema: schemas/receipt.schema.yaml
+    purpose: >
+      Individual receipt v2 records (one per till slip/invoice), written only
+      through the `accountant receipt` commands (add, update, sync, ...).
+      Schema: `receipt_schema`. Receipt v1 records (no schema_version) make
+      `accountant verify` exit 3: run `accountant migrate`.
+    owner_skill: receipt-describe
+    consumed_by:
+      - receipt-describe
+      - receipt-enrich
+      - tiime-receipt-upload
+      - revolut-receipt-attach
+      - revolut-receipt-attach-cli
+    consistency_checks:
+      - id: receipt_integrity
+
+  - id: receipts_index
+    path: receipts/_index.yaml
+    type: index
+    format: yaml
+    schema: schemas/receipts-index-v2.schema.yaml
+    purpose: >
+      Aggregate of the receipt v2 records (`receipts/YYYY-MM/*.yaml`) with
+      global totals, breakdowns and consolidated alerts. Derived: every
+      `accountant receipt` write regenerates it.
+    owner_skill: receipt-describe
+    consumed_by:
+      - project-bootstrap
+      - receipt-enrich
+    structure_summary: |
+      meta: { schema_version, generated_at, scope, currency, pack, entries_count }
+      global_totals: { count, gross_incl_tax, net_excl_tax, vat, note }
+      unconverted, duplicates_excluded, by_month, by_category, by_status,
+      top_merchants, alerts_by_code, alerts_by_severity, critical
+      entries: one summary line per record
+    regeneration:
+      strategy: automatic
+      command: |
+        accountant receipt index            # --check: report whether it is current
+      preconditions:
+        - No receipt v1 record left (run `accountant migrate` first)
+    consistency_checks:
+      - id: receipts_index_fresh
+
+  # ─── Accountant (correspondence with the accounting firm) ─────────
+
+  - id: accountant_schema
+    path: skills/project-bootstrap/SCHEMA-accountant-topic.md
+    type: reference
+    format: markdown
+    purpose: >
+      Normative schema of the `_topic.yaml` records that track the lifecycle
+      of the exchanges with the accounting firm (note → email → reply → roll
+      out). Every record in accountant/<topic-id>/_topic.yaml must conform to
+      it.
+    owner_skill: null   # no dedicated skill for now — manual editing
+    consumed_by:
+      - project-bootstrap
+    structure_summary: |
+      Markdown sections:
+      - accountant/ folder structure
+      - Naming conventions (topic-id in kebab-case, mail-YYYY-MM-DD-*.md)
+      - YAML fields (topic, cycle, deadlines, open_questions,
+        resolved_questions, files, links)
+      - Statuses and transition rules
+    regeneration:
+      strategy: not-automatic
+      steps: |
+        Impossible to regenerate without context. To be versioned in git.
+        On loss, rebuild from an existing well-formed _topic.yaml
+        record.
+
+  - id: accountant_topic
+    type: document
+    format: yaml
+    path_pattern: '^accountant/[^_/]+/_topic\.yaml$'
+    schema: schemas/accountant-topic.schema.yaml
+    purpose: >
+      Lifecycle records for the accountant topics (one per topic in
+      accountant/<topic-id>/_topic.yaml). Human doc in skills/project-bootstrap/SCHEMA-accountant-topic.md.
+    owner_skill: null   # manual editing
+    consumed_by:
+      - project-bootstrap
+
+  - id: accountant_index
+    path: accountant/_index.yaml
+    type: index
+    format: yaml
+    schema: schemas/accountant-index.schema.yaml
+    consistency_checks:
+      - id: index_aggregates_documents
+        args:
+          documents_id: accountant_topic
+          index_list_path: topics
+          document_field: path
+    purpose: >
+      Aggregate of all `accountant/<topic-id>/_topic.yaml` with status,
+      deadlines and number of open questions. Source for project-bootstrap
+      to announce the topics awaiting the accountant and the upcoming deadlines.
+    owner_skill: null   # no dedicated skill — manual regeneration
+    consumed_by:
+      - project-bootstrap
+    structure_summary: |
+      meta:
+        generation_date, scope, topics_count, schema_version
+      status_breakdown: { draft, sent, partial-reply, ... }
+      topics: [ { id, title, recipient, status, deadlines, ... } ]
+      upcoming_deadlines: [ { date, topic, type, description } ]
+    regeneration:
+      strategy: manual
+      steps: |
+        Walk accountant/*/_topic.yaml and rebuild the list of topics
+        with their status, deadlines and question counters. Update
+        upcoming_deadlines by sorting by ascending date.
+
+# ─── Legacy documents (receipt v1, not validated) ────────────────────────
+#
+# Markdown sync logs of the receipt v1 era. Since v11 the sync state lives in
+# each record (`sync.tiime` / `sync.revolut`, set with `accountant receipt sync set|batch`).
+# `accountant migrate` parses these logs into the records, archives them under
+# _archived/receipt-logs/ and keeps the lines it cannot match in
+# _archived/receipt-logs/unparsed.md. `accountant verify` warns while one remains.
+
+legacy_documents:
+  - id: tiime_uploaded
+    path: receipts/_tiime_uploaded.md
+    type: tracking
+    replaced_by: receipt.sync.tiime
+    format: markdown
+    purpose: >
+      Exhaustive log of the documents whose Tiime metadata has been enriched
+      from the YAML (intra-EU VAT, SIRET, comment, label, recategorization).
+      Read at the start of a session to exclude already-processed documents.
+    owner_skill: tiime-receipt-upload
+    consumed_by:
+      - tiime-receipt-upload
+    structure_summary: |
+      # Tiime upload tracking — ...
+      Line format: `- [YYYY-MM-DD] yaml_name — note of the actions`
+      H2 sections per month: `## YYYY-MM (session ...) — N/M`
+    regeneration:
+      strategy: cross-check
+      steps: |
+        1. For each YAML in receipts/YYYY-MM/, open the matching document
+           in Tiime via the `tiime-receipt-upload` skill.
+        2. If the Tiime metadata is already enriched (intra-EU VAT, SIRET, comment,
+           consistent label) → record it in the receipt:
+           `accountant receipt sync set <id> --provider tiime --state synced --external-ref <Tiime document id>`
+           (this log is no longer written; `accountant migrate` archives it).
+        3. Otherwise → the document is a candidate for the next session.
+      caveat: |
+        Lossy reconstruction: the session chronology and the detailed
+        arbitration notes are lost. Prefer maintaining the file over time.
+
+  - id: tiime_blockers
+    path: receipts/_tiime_blockers.md
+    type: blockers
+    replaced_by: receipt.sync.tiime
+    format: markdown
+    purpose: >
+      Documents set aside during a Tiime batch: to delete, label to change,
+      comment to replace, user arbitration required, unsupported currency, etc.
+    owner_skill: tiime-receipt-upload
+    consumed_by:
+      - tiime-receipt-upload
+    structure_summary: |
+      Sections per status:
+      - ✅ Resolved in Tiime this session
+      - 🟡 user decisions partially applied
+      - 🔴 Unresolved documents
+      Line format: `- [YYYY-MM-DD] yaml_name — REASON — REQUESTED_ACTION`
+    regeneration:
+      strategy: re-audit
+      steps: |
+        Re-run the `tiime-receipt-upload` skill in full audit mode:
+        each document that cannot be enriched automatically (critical alert,
+        user decision required, duplicate, non-existent label) becomes a blocker
+        in the receipt: `accountant receipt sync set <id> --provider tiime --state blocked
+        --blocker-reason "<REASON>" --requested-action "<ACTION>"` (this log is no longer written).
+
+  - id: revolut_uploaded
+    path: receipts/_revolut_uploaded.md
+    type: tracking
+    replaced_by: receipt.sync.revolut
+    format: markdown
+    purpose: >
+      Exhaustive log of the enriched Revolut Business transactions: receipt
+      attached + description entered + Send. Status moved from "Completed ·
+      Expense information required" to plain "Completed".
+    owner_skill: revolut-receipt-attach
+    consumed_by:
+      - revolut-receipt-attach
+    structure_summary: |
+      # Revolut Business attachment tracking — ...
+      Line format: `- [YYYY-MM-DD] Merchant incl_tax — attached_yaml — description`
+      H2 sections per month: `## YYYY-MM (N transactions[, session ...])`
+      Footer: `## Session total` with the cumulative counter.
+    regeneration:
+      strategy: cross-check
+      steps: |
+        1. Navigate to business.revolut.com/transactions, scroll the history.
+        2. For each transaction with plain "Completed" status AND a receipt
+           attached (visible in the detail panel "Receipts" section), record
+           it in the receipt: `accountant receipt sync set <id> --provider revolut
+           --state synced --external-ref <transaction id>` (this log is no longer written).
+        3. Cross with the YAML in receipts/YYYY-MM/ to recover
+           the attached YAML file name.
+      caveat: |
+        Lossy reconstruction: the exact descriptions entered in Revolut
+        are viewable via the UI but tedious to extract in bulk.
+
+  - id: revolut_blockers
+    path: receipts/_revolut_blockers.md
+    type: blockers
+    replaced_by: receipt.sync.revolut
+    format: markdown
+    purpose: >
+      Revolut transactions in "Information required" that could not be
+      enriched: no candidate YAML, several ambiguous candidates, transaction
+      out of scope (direct debit, transfer), non-accounting document.
+    owner_skill: revolut-receipt-attach
+    consumed_by:
+      - revolut-receipt-attach
+    structure_summary: |
+      Sections per category:
+      - 🛑 Open decision (to arbitrate)
+      - 🟡 To flag to the accountant (accounting gaps)
+      - 🔴 Transactions without a matching YAML (to provide later)
+      - ℹ️ Out of scope for the skill (direct debits, transfers, MYCS duplicates)
+      - ✅ Transactions already enriched manually (plain "Completed" status without skill action)
+      - Documented duplicates (audit)
+      For the versions before the final session: a "Exhaustive queue for
+      a future session" section in copy-paste format: `[transaction] → [YAML path] → [comment]`.
+    regeneration:
+      strategy: re-audit
+      steps: |
+        Re-run the `revolut-receipt-attach` skill in inventory mode:
+        - List all the Revolut transactions with "Information required" status
+        - For each, look for a candidate YAML by matching (merchant + date ±2d + amount ±0.01€)
+        - 3 cases per transaction: unique match, no match, several candidates
+        - Documents without a YAML or ambiguous ones become blockers in their
+          receipt (`accountant receipt sync set <id> --provider revolut --state blocked ...`)
+          when a receipt exists; this log is no longer written
+
+# ─── Skills involved ─────────────────────────────────────────────────────
+
+skills:
+  - id: project-bootstrap
+    path: skills/project-bootstrap/SKILL.md
+    role: loads the project context at the start of a session, reads MEMORY.md + PROJECT.md
+    reads_meta:
+      - receipts_index
+      - accountant_index
+  - id: receipt-describe
+    path: skills/receipt-describe/SKILL.md
+    role: >
+      runs pass 1 (extraction JSON, `accountant receipt add`) and pass 2
+      (judgment JSON, `accountant receipt judge`) on the receipts inbox; the
+      CLI files the document, writes the record and regenerates the index. The
+      field contracts come from `accountant receipt schema --format md`
+    writes_meta:
+      - receipt
+      - receipts_index
+    reads_meta:
+      - receipt_schema
+      - receipt
+  - id: receipt-enrich
+    path: skills/receipt-enrich/SKILL.md
+    role: >
+      lists open questions with `accountant receipt gaps`, records the user's
+      answers with `accountant receipt enrich`, then re-judges the stale
+      records with `accountant receipt judge --rejudge` (judgment contract from
+      `accountant receipt schema --format md --kind judgment`)
+    writes_meta:
+      - receipt
+      - receipts_index
+    reads_meta:
+      - receipt_schema
+      - receipt
+  - id: tiime-receipt-upload
+    path: skills/tiime-receipt-upload/SKILL.md
+    role: pushes filed records to Tiime via Playwright MCP; selects with `accountant receipt list --sync tiime:pending`, reads the payload with `receipt show --for tiime`, records the outcome with `receipt sync`
+    writes_meta:
+      - receipt
+    reads_meta:
+      - receipt_schema
+      - receipt
+  - id: revolut-receipt-attach
+    path: skills/revolut-receipt-attach/SKILL.md
+    role: attaches receipt files to Revolut Business transactions via Playwright MCP; selects with `accountant receipt list --sync revolut:pending`, reads the payload with `receipt show --for revolut`, records the outcome with `receipt sync`
+    writes_meta:
+      - receipt
+    reads_meta:
+      - receipt_schema
+      - receipt
+  - id: inbox-dispatch
+    path: skills/inbox-dispatch/SKILL.md
+    role: >
+      Orchestrator skill — detects the type of each file dropped in
+      `inbox/` (receipt | unknown),
+      hands receipts to `accountant receipt intake`, then invokes
+      `receipt-describe`. Produces no YAML itself. Runs `accountant verify` at the end.
+    writes_meta: []
+    reads_meta: []
+  - id: revolut-receipt-attach-cli
+    path: skills/revolut-receipt-attach-cli/SKILL.md
+    role: same as revolut-receipt-attach with the inventory done by the `revolut` CLI (read-only API); the upload stays in Playwright MCP
+    writes_meta:
+      - receipt
+    reads_meta:
+      - receipt_schema
+      - receipt
+  - id: revolut-cli
+    path: skills/revolut-cli/SKILL.md
+    role: reference for the `revolut` CLI (auth, transactions, expenses, receipts); no meta-document of its own
+    writes_meta: []
+    reads_meta: []
+  - id: accountant-cli
+    path: skills/accountant-cli/SKILL.md
+    role: reference for the `accountant verify` command (validates workspace YAML against this manifest and the bundled schemas), the `accountant config` commands (read, check and edit accountant.yaml), the `accountant receipt` commands (the only writer of receipt records) and `accountant migrate`
+    writes_meta: []
+    reads_meta: []
+  - id: workspace-configure
+    path: skills/workspace-configure/SKILL.md
+    role: interactively creates, updates, repairs and migrates the workspace configuration accountant.yaml, only through `accountant config`; may write PROJECT.md narrative prose
+    writes_meta:
+      - workspace_config
+    reads_meta: []
+
+# ─── Out of scope (quick reference, not regenerable) ─────────────────────
+#
+# Informative list — these docs are hand-written and follow no schema.
+
+out_of_scope:
+  business_root:
+    - PROJECT.md   # narrative only, never parsed; structured facts live in accountant.yaml (entry workspace_config)
+    # Free-form business docs (office-use agreements, tax guides, remuneration
+    # strategy notes, etc.) live at the workspace root and follow no schema.
+    # Accountant notes live in accountant/<topic>/note.md and are framed by
+    # accountant_schema (see above).
+  memory:
+    location: the agent host's per-project memory directory ($MEMORY_DIR), outside the workspace
+    note: |
+      Agent memory, managed by the host (for example Claude Code's per-project
+      auto memory). Not formalized here; the CLI never writes to it.

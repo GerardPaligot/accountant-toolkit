@@ -1,0 +1,97 @@
+schema_version: 2
+id: rcp_3f9a1c2b7d4e
+status: validated
+review_reasons: []
+created_at: 2026-11-15T09:12:00Z
+updated_at: 2026-11-15T09:14:30Z
+file:
+  name: 2026-11-03_saas-example.pdf
+  original_name: scan-0042.pdf
+  sha256: 3f9a1c2b7d4e0000000000000000000000000000000000000000000000000000
+  bytes: 182044
+  pages: 1
+  mime: application/pdf
+document_type: invoice
+merchant:
+  name: SaaS Example Inc.
+  trade_name: null
+  country: US
+  region: non_eu
+  siren: null
+  siret: null
+  vat_number: null
+  registration: null
+  address: null
+  marketplace: null
+  known_merchant: null
+document:
+  date: 2026-11-03
+  time: 12:41
+  number: T-1187
+  payment_reference: null
+  order_reference: null
+amounts:
+  currency: USD
+  total_incl_tax: 108
+  total_excl_tax: 108
+  discounts: null
+  rounding: null
+  vat_lines: []
+  payment_method: card
+lines: []
+fx:
+  original_amount: 108
+  original_currency: USD
+  rate: null
+  settlement_amount: null
+  source: unknown
+  rate_date: null
+provenance:
+  source: llm-extraction
+  extraction_file: 2026-11-14_bistro-example.extraction.json
+  extractor:
+    model: example-model
+    run_at: 2026-11-15T09:12:00Z
+  confidence:
+    overall: 0.93
+    fields:
+      total_incl_tax: 0.99
+  judgment:
+    model: example-model
+    run_at: 2026-11-15T09:14:30Z
+    inputs_fingerprint: sha256:abc123
+    pack_version: "2026.1"
+judgment:
+  category: software-saas
+  short_description: Software subscription
+  details: []
+  gl_account:
+    number: "651100"
+    label: null
+    source: pack_default
+  corporate_tax:
+    status: yes
+    reason: Business meal with a client, purpose recorded.
+    references: []
+  vat:
+    status: no
+    recoverable_amount: 0
+    reason: No French VAT invoiced.
+    reverse_charge: false
+  fixed_asset:
+    required: false
+    depreciation_years: null
+  business_context:
+    link: null
+    guest: null
+    reason: null
+    location: null
+  prior_decision: null
+  info_to_complete: []
+  summary: Client lunch, deductible, VAT recoverable.
+alerts: []
+duplicate_of: null
+duplicate_candidates: []
+resolutions: []
+notes: []
+sync: {}

@@ -1,0 +1,114 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: receipts-index-v2.schema.yaml
+title: ReceiptsIndexV2
+description: >
+  receipts/_index.yaml, derived by `accountant receipt index` after every receipt write; never edited
+  by hand. Totals are in the company currency: a foreign receipt counts through its settlement amount,
+  one without a settlement is listed under `unconverted` and left out. Duplicates are excluded.
+type: object
+additionalProperties: false
+required: [meta, global_totals, unconverted, duplicates_excluded, by_month, by_category, by_status, top_merchants, alerts_by_code, alerts_by_severity, critical, entries]
+$defs:
+  amount: { type: number, description: Amount in the company currency (major units). }
+  bucket:
+    type: object
+    additionalProperties: false
+    required: [count, incl_tax]
+    properties:
+      count: { type: integer, minimum: 0 }
+      incl_tax: { $ref: '#/$defs/amount' }
+  buckets:
+    type: object
+    additionalProperties: { $ref: '#/$defs/bucket' }
+  counts:
+    type: object
+    additionalProperties: { type: integer, minimum: 0 }
+properties:
+  meta:
+    type: object
+    additionalProperties: false
+    required: [schema_version, generated_at, scope, currency, pack, entries_count]
+    properties:
+      schema_version: { const: "2" }
+      generated_at: { type: string, format: date-time }
+      scope: { type: string }
+      currency: { type: [string, "null"], pattern: '^[A-Z]{3}$', description: Company currency of every total (fiscal.currency, else the country default); null when unknown, then nothing converts. }
+      pack:
+        type: object
+        additionalProperties: false
+        required: [code, version]
+        properties:
+          code: { type: string }
+          version: { type: string }
+      entries_count: { type: integer, minimum: 0, description: Every v2 record, counted or not. }
+  global_totals:
+    type: object
+    additionalProperties: false
+    required: [count, gross_incl_tax, net_excl_tax, vat, note]
+    properties:
+      count: { type: integer, minimum: 0, description: Records included in the totals. }
+      gross_incl_tax: { $ref: '#/$defs/amount' }
+      net_excl_tax: { $ref: '#/$defs/amount' }
+      vat: { $ref: '#/$defs/amount' }
+      note: { type: [string, "null"], description: What was left out and why. }
+  unconverted:
+    type: array
+    description: Foreign receipts without a settlement amount (not in the totals).
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, currency, amount]
+      properties:
+        id: { type: string }
+        currency: { type: string }
+        amount: { type: number, description: Total incl. tax in the document currency. }
+  duplicates_excluded:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, duplicate_of]
+      properties:
+        id: { type: string }
+        duplicate_of: { type: string }
+  by_month: { $ref: '#/$defs/buckets' }
+  by_category: { $ref: '#/$defs/buckets' }
+  by_status: { $ref: '#/$defs/counts' }
+  top_merchants:
+    type: array
+    maxItems: 15
+    items:
+      type: object
+      additionalProperties: false
+      required: [merchant, count, incl_tax]
+      properties:
+        merchant: { type: string, description: Known merchant id, else the merchant name. }
+        count: { type: integer, minimum: 0 }
+        incl_tax: { $ref: '#/$defs/amount' }
+  alerts_by_code: { $ref: '#/$defs/counts' }
+  alerts_by_severity: { $ref: '#/$defs/counts' }
+  critical:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, codes]
+      properties:
+        id: { type: string }
+        codes: { type: array, items: { type: string } }
+  entries:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, path, date, merchant, category, status, currency, total_incl_tax, incl_tax]
+      properties:
+        id: { type: string }
+        path: { type: string }
+        date: { type: string }
+        merchant: { type: string }
+        category: { type: [string, "null"] }
+        status: { type: string }
+        currency: { type: string }
+        total_incl_tax: { type: number, description: In the document currency. }
+        incl_tax: { type: [number, "null"], description: In the company currency; null when unconverted. }

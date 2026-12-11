@@ -1,0 +1,116 @@
+# France: VAT rates, PCG chart extract, asset threshold, identifiers, tax alerts.
+# Account numbers are PCG accounts padded to 6 digits. Labels are the official PCG
+# titles, except for accounts with `parent`: those are custom sub-accounts of the
+# named PCG account and carry a toolkit label. label_en is an English gloss.
+# domestic_rates lists the mainland rates. DOM and Corsica rates (for example 8.5
+# in Guadeloupe, Martinique and La Réunion, 13 in Corsica) are not listed: they raise a warning, not an error.
+pack_version: "2026.1"
+country: FR
+tax_advice: true
+vat:
+  domestic_rates:
+    - { rate_pct: 20, label: Taux normal }
+    - { rate_pct: 10, label: Taux intermédiaire }
+    - { rate_pct: 5.5, label: Taux réduit }
+    - { rate_pct: 2.1, label: Taux particulier }
+    - { rate_pct: 0, label: Exonéré ou non soumis }
+  plausible_range_foreign: [0, 30]
+  intra_eu_reverse_charge: true
+ids:
+  company_id: siren_luhn
+  merchant_id: [siret_luhn, siren_luhn]
+  vat_format: eu_table
+chart_of_accounts:
+  system: PCG
+  accounts:
+    - { number: "201100", label: Frais de constitution, label_en: Formation costs, categories: [professional-fees], asset: true }
+    - { number: "218300", label: Matériel de bureau et matériel informatique, label_en: Office and IT equipment (fixed asset), categories: [it-equipment], asset: true }
+    - { number: "218400", label: Mobilier, label_en: Furniture (fixed asset), categories: [furniture], asset: true }
+    - { number: "471000", label: Compte d'attente, label_en: Suspense account (to classify), categories: [miscellaneous] }
+    - { number: "606100", label: "Fournitures non stockables (eau, énergie)", label_en: "Utilities (water, energy)", categories: [energy] }
+    - { number: "606400", label: Fournitures administratives, label_en: Administrative supplies, categories: [supplies, furniture] }
+    - { number: "606800", label: Autres matières et fournitures, label_en: Other supplies and small equipment, categories: [it-equipment, groceries] }
+    - { number: "618100", label: Documentation générale, label_en: General documentation, categories: [press-subscription] }
+    - { number: "618500", label: "Frais de colloques, séminaires, conférences", label_en: "Conferences, seminars and training events", categories: [training] }
+    - { number: "622600", label: Honoraires, label_en: Professional fees, categories: [professional-fees] }
+    - { number: "625100", label: Voyages et déplacements, label_en: Travel, categories: [travel-transport, travel-accommodation, travel-parking] }
+    - { number: "625610", parent: "6256", label: Frais de repas, label_en: "Meal expenses (custom sub-account of 6256 Missions)", categories: [restaurant] }
+    - { number: "625710", parent: "6257", label: Réceptions - repas d'affaires, label_en: "Business entertainment, client meals (custom sub-account of 6257 Réceptions)", categories: [restaurant] }
+    - { number: "626000", label: Frais postaux et de télécommunications, label_en: Postage and telecom, categories: [telecom] }
+    - { number: "651100", label: "Redevances pour concessions, brevets, licences, marques, procédés, logiciels, droits et valeurs similaires", label_en: "Licence fees for concessions, patents, licences, trademarks, processes, software and similar rights", categories: [software-saas] }
+  defaults:
+    restaurant: "625610"
+    groceries: "606800"
+    it-equipment: "606800"
+    software-saas: "651100"
+    supplies: "606400"
+    furniture: "606400"
+    travel-transport: "625100"
+    travel-accommodation: "625100"
+    travel-parking: "625100"
+    telecom: "626000"
+    energy: "606100"
+    professional-fees: "622600"
+    training: "618500"
+    press-subscription: "618100"
+    miscellaneous: "471000"
+asset:
+  threshold: 500
+  basis: excl_tax
+  scope: line
+  currency: EUR
+alerts:
+  - code: ASSET_THRESHOLD_EXCEEDED
+    severity: warning
+    origin: [check]
+    description: A line (or the document) exceeds the expensing threshold excl. tax and is not marked as a fixed asset.
+    resolved_by: Capitalize it (fixed_asset.required) or document why it is expensed.
+    tax_only: true
+  - code: EU_REVERSE_CHARGE_REQUIRED
+    severity: warning
+    origin: [judgment]
+    description: Intra-EU B2B acquisition from a seller without French VAT; self-assess VAT on the return.
+    tax_only: true
+  - code: FOREIGN_VAT_NON_DEDUCTIBLE
+    severity: info
+    origin: [judgment]
+    description: VAT charged by another state is not recoverable on the French return.
+    tax_only: true
+  - code: POSSIBLE_DOUBLE_BILLING
+    severity: warning
+    origin: [judgment]
+    description: Risk of double reimbursement (for example meals also rebilled to a client).
+    tax_only: true
+  - code: LIKELY_PERSONAL_PURPOSE
+    severity: critical
+    origin: [judgment]
+    description: The expense looks personal rather than business.
+    resolved_by: Document the business purpose or exclude the expense.
+    tax_only: true
+  - code: PERSONAL_PAYMENT
+    severity: warning
+    origin: [judgment]
+    description: Paid from a personal account; rebill through the partner current account.
+    tax_only: true
+  - code: GL_CUSTOM
+    severity: info
+    origin: [judgment]
+    description: The account is outside the pack chart (explicitly allowed); the accountant should confirm it.
+    tax_only: true
+references:
+  - { id: cgi-39-1, citation: "CGI art. 39-1 (deductible business expenses)" }
+  - { id: cgi-39-4, citation: "CGI art. 39-4 (sumptuary expenses)" }
+  - { id: cgi-39-5, citation: "CGI art. 39-5 (general expenses reported when excessive)" }
+  - { id: cgi-256-bis, citation: "CGI art. 256 bis (intra-community acquisitions of goods)" }
+  - { id: cgi-271, citation: "CGI art. 271 (right to deduct input VAT)" }
+  - { id: cgi-283-2, citation: "CGI art. 283-2 (reverse charge on supplies by non-established sellers)" }
+  - { id: cgi-289, citation: "CGI art. 289 (invoicing obligations)" }
+  - { id: cgi-ann2-206-iv, citation: "CGI ann. II art. 206 IV (goods and services excluded from VAT deduction)" }
+  - { id: boi-bic-chg-20-30-10, citation: "BOI-BIC-CHG-20-30-10 (small equipment under 500 EUR excl. tax may be expensed)" }
+judgment_guidance:
+  - A seller VAT-registered in France (FR VAT number on the invoice) means French VAT, deductible under the usual rules; no reverse charge.
+  - A marketplace that declares the VAT itself (marketplace facilitator) or VAT collected through the OSS one-stop shop means no reverse charge.
+  - A direct B2B purchase from a seller established in another EU state, invoiced without VAT to the company's VAT number, requires EU_REVERSE_CHARGE_REQUIRED.
+  - A payment-processor receipt is not an invoice; ask for the merchant invoice (RECEIPT_INCOMPLETE).
+  - Client or guest meals go to 625710 with the guest and purpose in business_context; individual meals go to 625610.
+  - Equipment or furniture above the asset threshold excl. tax per line is a fixed asset (218300 or 218400) unless documented otherwise.

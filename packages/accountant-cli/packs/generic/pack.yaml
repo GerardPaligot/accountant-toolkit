@@ -1,0 +1,18 @@
+# Fallback for countries without a pack: structural checks only, no tax advice.
+pack_version: "2026.1"
+country: "*"
+tax_advice: false
+vat:
+  domestic_rates: []
+  plausible_range_foreign: [0, 30]
+  intra_eu_reverse_charge: false
+ids:
+  company_id: none
+  merchant_id: []
+  vat_format: eu_table
+chart_of_accounts: null
+asset: null
+alerts: []
+references: []
+judgment_guidance:
+  - No tax assessment for this country. Set corporate_tax.status and vat.status to not_assessed; omit gl_account, references and fixed_asset.

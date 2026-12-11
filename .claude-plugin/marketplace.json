@@ -1,0 +1,18 @@
+{
+  "name": "accountant-toolkit",
+  "description": "Marketplace hosting the accountant plugin: company receipts to validated records, pushed to Tiime and Revolut Business.",
+  "owner": {
+    "name": "Gérard Paligot"
+  },
+  "plugins": [
+    {
+      "name": "accountant",
+      "source": "./plugins/accountant",
+      "description": "Skills to manage a company accountant workspace (country packs: FR, generic): describe company receipts and invoices into validated records through the accountant CLI, enrich them, dispatch an inbox, and push metadata to Tiime and Revolut Business.",
+      "version": "0.3.0",
+      "author": { "name": "Gérard Paligot" },
+      "license": "MIT",
+      "keywords": ["accounting", "bookkeeping", "revolut", "tiime"]
+    }
+  ]
+}

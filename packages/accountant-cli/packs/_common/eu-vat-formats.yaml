@@ -1,0 +1,33 @@
+# EU VAT number formats by VAT prefix (format only; checksums are pack rules).
+# The prefix is the country code used on VAT numbers (EL = Greece, XI = Northern Ireland).
+# member_states drives merchant.region (eu vs non_eu); XI is a VAT prefix, not a member state.
+member_states: [AT, BE, BG, CY, CZ, DE, DK, EE, ES, FI, FR, GR, HR, HU, IE, IT, LT, LU, LV, MT, NL, PL, PT, RO, SE, SI, SK]
+formats:
+  AT: { country: AT, pattern: '^ATU\d{8}$' }
+  BE: { country: BE, pattern: '^BE[01]\d{9}$' }
+  BG: { country: BG, pattern: '^BG\d{9,10}$' }
+  CY: { country: CY, pattern: '^CY\d{8}[A-Z]$' }
+  CZ: { country: CZ, pattern: '^CZ\d{8,10}$' }
+  DE: { country: DE, pattern: '^DE\d{9}$' }
+  DK: { country: DK, pattern: '^DK\d{8}$' }
+  EE: { country: EE, pattern: '^EE\d{9}$' }
+  EL: { country: GR, pattern: '^EL\d{9}$' }
+  ES: { country: ES, pattern: '^ES[A-Z0-9]\d{7}[A-Z0-9]$' }
+  FI: { country: FI, pattern: '^FI\d{8}$' }
+  FR: { country: FR, pattern: '^FR[0-9A-HJ-NP-Z]{2}\d{9}$' }
+  HR: { country: HR, pattern: '^HR\d{11}$' }
+  HU: { country: HU, pattern: '^HU\d{8}$' }
+  IE: { country: IE, pattern: '^IE(\d{7}[A-W][A-IW]?|\d[A-Z+*]\d{5}[A-W])$' }
+  IT: { country: IT, pattern: '^IT\d{11}$' }
+  LT: { country: LT, pattern: '^LT(\d{9}|\d{12})$' }
+  LU: { country: LU, pattern: '^LU\d{8}$' }
+  LV: { country: LV, pattern: '^LV\d{11}$' }
+  MT: { country: MT, pattern: '^MT\d{8}$' }
+  NL: { country: NL, pattern: '^NL\d{9}B\d{2}$' }
+  PL: { country: PL, pattern: '^PL\d{10}$' }
+  PT: { country: PT, pattern: '^PT\d{9}$' }
+  RO: { country: RO, pattern: '^RO\d{2,10}$' }
+  SE: { country: SE, pattern: '^SE\d{12}$' }
+  SI: { country: SI, pattern: '^SI\d{8}$' }
+  SK: { country: SK, pattern: '^SK\d{10}$' }
+  XI: { country: GB, pattern: '^XI(\d{9}|\d{12}|GD\d{3}|HA\d{3})$' }

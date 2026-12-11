@@ -1,0 +1,53 @@
+{
+  "extraction_version": 1,
+  "document_type": "till_receipt",
+  "merchant": {
+    "name": "Bistro Example SAS",
+    "country": "FR",
+    "siren": "732829320",
+    "siret": "73282932000074",
+    "vat_number": "FR44732829320"
+  },
+  "document": {
+    "date": "2026-11-14",
+    "time": "12:41",
+    "number": "T-1187"
+  },
+  "amounts": {
+    "currency": "EUR",
+    "total_incl_tax": 56,
+    "total_excl_tax": 50,
+    "vat_lines": [
+      {
+        "rate_pct": 10,
+        "base_excl_tax": 40,
+        "amount": 4
+      },
+      {
+        "rate_pct": 20,
+        "base_excl_tax": 10,
+        "amount": 2
+      }
+    ],
+    "payment_method": "card"
+  },
+  "lines": [
+    {
+      "description": "Lunch menu x2",
+      "total_incl_tax": 44
+    },
+    {
+      "description": "Wine by the glass x2",
+      "total_incl_tax": 12
+    }
+  ],
+  "fx": null,
+  "client_identity_on_document": null,
+  "confidence": {
+    "overall": 0.93
+  },
+  "extractor": {
+    "model": "example-model"
+  },
+  "unreadable": []
+}

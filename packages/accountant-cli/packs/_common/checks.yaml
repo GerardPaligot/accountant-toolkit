@@ -1,0 +1,105 @@
+# Shared by every pack: default check tolerances (a pack may override any key
+# under `tolerances`) and the structural alert catalog. Pack alerts are added on
+# top; a pack may not redefine a code listed here.
+tolerances:
+  total_abs: 0.02
+  total_per_vat_line: 0.005
+  vat_line_abs: 0.01
+  vat_line_rel: 0.00005
+  lines_abs: 0.02
+  lines_per_line: 0.01
+  fx_rel: 0.015
+  warning_band: 3
+  warning_band_confidence: 0.7
+  low_confidence: 0.6
+alerts:
+  - code: DUPLICATE
+    severity: critical
+    origin: [check]
+    description: Same bytes as another record (duplicate_of is set); excluded from totals.
+    resolved_by: Confirm which record is booked; keep only that one in the books.
+    resolvable: true
+    tax_only: false
+  - code: POSSIBLE_DUPLICATE
+    severity: warning
+    origin: [check]
+    description: Same merchant, date and total as another record with different bytes.
+    resolved_by: Confirm whether both documents are distinct purchases.
+    tax_only: false
+  - code: TOTALS_MISMATCH
+    severity: critical
+    origin: [check]
+    description: Totals do not add up (VAT bases, VAT amounts, discounts, rounding, total incl. tax).
+    resolved_by: Re-read the document amounts.
+    tax_only: false
+  - code: VAT_MISMATCH
+    severity: critical
+    origin: [check]
+    description: A VAT line amount does not match its base and rate.
+    resolved_by: Re-read the VAT breakdown.
+    tax_only: false
+  - code: VAT_RATE_IMPLAUSIBLE
+    severity: warning
+    origin: [check]
+    description: A VAT rate is not a domestic rate of the pack or is outside the plausible range.
+    resolved_by: Confirm the rate printed on the document.
+    tax_only: false
+  - code: LINES_MISMATCH
+    severity: warning
+    origin: [check]
+    description: The itemized lines do not add up to the document total.
+    tax_only: false
+  - code: DATE_IMPLAUSIBLE
+    severity: warning
+    origin: [check]
+    description: The document date is impossible, far from the current fiscal year, or differs from the file name.
+    resolved_by: Confirm the document date.
+    tax_only: false
+  - code: MERCHANT_ID_INVALID
+    severity: warning
+    origin: [check]
+    description: A merchant identifier (SIREN, SIRET) is malformed or fails its checksum.
+    resolved_by: Re-read the identifier on the document.
+    tax_only: false
+  - code: VAT_NUMBER_INVALID
+    severity: warning
+    origin: [check]
+    description: The merchant VAT number does not match its member-state format or check key.
+    resolved_by: Re-read the VAT number on the document.
+    tax_only: false
+  - code: REGION_INCONSISTENT
+    severity: warning
+    origin: [check]
+    description: merchant.region does not match merchant.country and the company's fiscal country.
+    tax_only: false
+  - code: FX_SETTLEMENT_MISSING
+    severity: warning
+    origin: [check]
+    description: Foreign-currency document without the amount charged in the company currency.
+    resolved_by: Provide the settlement amount from the bank statement.
+    tax_only: false
+  - code: FX_RATE_MISMATCH
+    severity: warning
+    origin: [check]
+    description: Original amount x rate differs from the settlement amount beyond tolerance.
+    resolved_by: Check the rate and the settlement amount.
+    tax_only: false
+  - code: LOW_EXTRACTION_CONFIDENCE
+    severity: warning
+    origin: [check]
+    description: The extractor reported low confidence or unreadable fields.
+    resolved_by: Re-read the document and confirm the extracted facts.
+    tax_only: false
+  - code: RECEIPT_INCOMPLETE
+    severity: warning
+    origin: [judgment]
+    description: Document missing, illegible, or without a mandatory mention.
+    resolved_by: Obtain a complete invoice from the merchant.
+    tax_only: false
+  - code: MIGRATION_REVIEW
+    severity: critical
+    origin: [judgment]
+    description: A v1 record converted by `accountant migrate` needs a person to confirm it (source file missing, unknown category, or a duplicate whose original could not be found).
+    resolved_by: Check the record against the document, fix what the alert message names, then resolve the alert with `accountant receipt enrich`.
+    resolvable: true
+    tax_only: false

@@ -1,0 +1,7 @@
+{
+  "name": "accountant",
+  "version": "0.3.0",
+  "description": "Manage a company accountant workspace (country packs: FR, generic): describe company receipts/invoices into validated records through the accountant CLI, enrich them, dispatch an inbox, push to Tiime/Revolut.",
+  "license": "MIT",
+  "skills": "./skills/"
+}

@@ -1,0 +1,81 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: receipt-judgment.schema.yaml
+title: Judgment
+description: >
+  Pass-2 judgment contract, emitted by the host LLM from the `receipt context`
+  bundle and applied by `accountant receipt judge`. Alert severities come from
+  the pack; fixed_asset threshold_exceeded is derived by the CLI.
+type: object
+additionalProperties: false
+required: [judgment_version, category, short_description, corporate_tax, vat, alerts, summary]
+properties:
+  judgment_version: { const: 1, description: Contract version. }
+  category: { type: string, pattern: '^[a-z0-9-]+$', description: Taxonomy id. }
+  short_description: { type: string, minLength: 1 }
+  details: { type: array, items: { type: string } }
+  gl_account:
+    type: object
+    additionalProperties: false
+    required: [number]
+    description: Omit to use the known-merchant or pack default.
+    properties:
+      number: { type: string, minLength: 1 }
+      label: { type: string }
+  corporate_tax:
+    type: object
+    additionalProperties: false
+    required: [status, reason]
+    properties:
+      status: { $ref: 'receipt.schema.yaml#/$defs/tax_status' }
+      reason: { type: string }
+      references: { type: array, items: { type: string }, description: Reference ids from the pack. }
+  vat:
+    type: object
+    additionalProperties: false
+    required: [status]
+    properties:
+      status: { $ref: 'receipt.schema.yaml#/$defs/tax_status' }
+      recoverable_amount: { type: [number, "null"] }
+      reason: { type: string }
+      reverse_charge: { type: boolean }
+  fixed_asset:
+    type: object
+    additionalProperties: false
+    required: [required]
+    properties:
+      required: { type: boolean }
+      depreciation_years: { type: [number, "null"], minimum: 0 }
+  business_context:
+    type: object
+    additionalProperties: false
+    properties:
+      link: { type: string }
+      guest: { type: string }
+      reason: { type: string }
+      location: { type: string }
+  prior_decision_id: { type: [string, "null"], description: "decisions[].id; the CLI expands position and date." }
+  alerts:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string, pattern: '^[A-Z][A-Z0-9_]*$' }
+        message: { type: string, minLength: 1 }
+        evidence: { type: string }
+  info_to_complete:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [code, question]
+      properties:
+        code: { type: string, minLength: 1 }
+        question: { type: string, minLength: 1 }
+  summary: { type: string, minLength: 1, description: Written in preferences.output_language. }
+  judge:
+    type: object
+    additionalProperties: false
+    properties:
+      model: { type: string }

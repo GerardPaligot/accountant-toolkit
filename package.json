@@ -1,0 +1,20 @@
+{
+  "name": "accountant-toolkit",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Professional-accounting workspace toolkit: a Claude Code and Codex plugin (skills) + CLIs (file validator, Revolut API client) + schemas.",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "sync-preamble": "node scripts/sync-preamble.mjs",
+    "check-preamble": "node scripts/sync-preamble.mjs --check"
+  },
+  "author": {
+    "name": "Gérard Paligot"
+  },
+  "license": "MIT"
+}

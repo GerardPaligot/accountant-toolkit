@@ -1,0 +1,17 @@
+{
+  "name": "accountant-toolkit",
+  "plugins": [
+    {
+      "name": "accountant",
+      "source": {
+        "source": "local",
+        "path": "./plugins/accountant"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

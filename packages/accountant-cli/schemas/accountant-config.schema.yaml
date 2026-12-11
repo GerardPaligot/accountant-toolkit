@@ -1,0 +1,251 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: accountant-config.schema.yaml
+title: Accountant workspace configuration (accountant.yaml)
+description: >
+  Single structured configuration of an accountant workspace, at the workspace
+  root. Written and read through `accountant config ...` (never hand-parsed by
+  skills). Professional data only: no secrets, no personal-finance or household
+  data. Country-specific vocabularies (legal forms, tax and VAT regimes) are
+  enforced through `country`. For FR the French identifiers (siren, siret,
+  ape_code, manager_status) and enums (legal_form, tax_regime, vat_regime) apply
+  and siren, tax_regime and vat_regime are required. Any other ISO 3166-1 alpha-2
+  code uses free-text legal_form, tax_regime and vat_regime (the latter two
+  optional), an optional registration_id, and rejects the FR-only identifiers.
+type: object
+required: [schema_version, country, company, fiscal, operator]
+additionalProperties: false
+
+properties:
+
+  schema_version:
+    type: integer
+    const: 1
+
+  country:
+    type: string
+    pattern: '^[A-Z]{2}$'
+    description: ISO 3166-1 alpha-2 country of the company (drives the allowed legal forms and tax/VAT regimes).
+
+  company:
+    type: object
+    required: [legal_name, legal_form]
+    additionalProperties: false
+    properties:
+      legal_name: { type: string, minLength: 1 }
+      legal_form: { type: string, minLength: 1 }
+      registration_id:
+        type: string
+        minLength: 1
+        description: Company registration number, free format (any country; FR uses siren instead).
+      # FR-only identifiers: constrained in the country conditional at the bottom.
+      siren: {}
+      siret: {}
+      vat_number: { type: string, pattern: '^[A-Z]{2}[0-9A-Z]{2,12}$' }
+      activity:
+        type: object
+        additionalProperties: false
+        properties:
+          ape_code: {}
+          description: { type: string }
+      employees: { type: boolean }
+      manager_status: {}
+
+  fiscal:
+    type: object
+    required: [year_end]
+    additionalProperties: false
+    properties:
+      currency:
+        type: string
+        pattern: '^[A-Z]{3}$'
+        description: ISO 4217. When absent it is derived from the country where obvious (FR/DE/... EUR, US USD, GB GBP), else left unset.
+      year_end:
+        type: object
+        required: [month, day]
+        additionalProperties: false
+        properties:
+          month: { type: integer, minimum: 1, maximum: 12 }
+          day: { type: integer, minimum: 1, maximum: 31 }
+      first_year:
+        type: object
+        required: [start, end]
+        additionalProperties: false
+        properties:
+          start: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+          end: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+      tax_regime: { type: string, minLength: 1 }
+      vat_regime: { type: string, minLength: 1 }
+
+  operator:
+    type: object
+    required: [role, expertise]
+    additionalProperties: false
+    description: The person using the plugin. Optional display name only; no contact data.
+    properties:
+      display_name: { type: string }
+      role: { type: string, enum: [owner_manager, bookkeeper, accountant_staff, other] }
+      expertise: { type: string, enum: [novice, informed, expert] }
+
+  preferences:
+    type: object
+    additionalProperties: false
+    properties:
+      output_language:
+        type: string
+        pattern: '^[a-z]{2}$'
+        default: en
+        description: Language of text written to external services (Tiime, Revolut). ISO 639-1.
+      conversation_language:
+        description: Language used when talking to the user. ISO 639-1 or `match_user`.
+        default: match_user
+        anyOf:
+          - { type: string, const: match_user }
+          - { type: string, pattern: '^[a-z]{2}$' }
+      confirmation:
+        type: string
+        enum: [every_write, external_writes, batch]
+        default: external_writes
+      explanation_depth:
+        type: string
+        enum: [terse, standard, teach]
+        description: Defaults from operator.expertise (novice=teach, informed=standard, expert=terse).
+
+  accounting_firm:
+    type: object
+    additionalProperties: false
+    description: The external accounting firm. Name and channel only, no personal contact data.
+    properties:
+      name: { type: string }
+      channel: { type: string, enum: [email, portal, other] }
+      contact_role: { type: string }
+
+  providers:
+    type: object
+    additionalProperties: false
+    description: Absent provider = disabled. Non-secret settings only; credentials never belong here.
+    properties:
+      tiime:
+        type: object
+        additionalProperties: false
+        required: [enabled]
+        properties:
+          enabled: { type: boolean }
+          labels:
+            type: object
+            description: Category label per taxonomy id, overriding the bundled provider mapping (receipt show --for). Ids must exist in the taxonomy (config check).
+            propertyNames: { pattern: '^[a-z][a-z0-9-]*$' }
+            additionalProperties: { type: string, minLength: 1 }
+      revolut:
+        type: object
+        additionalProperties: false
+        required: [enabled]
+        properties:
+          enabled: { type: boolean }
+          environment: { type: string, enum: [production, sandbox] }
+          profile: { type: string }
+          labels:
+            type: object
+            description: Category label per taxonomy id, overriding the bundled provider mapping (receipt show --for). Ids must exist in the taxonomy (config check).
+            propertyNames: { pattern: '^[a-z][a-z0-9-]*$' }
+            additionalProperties: { type: string, minLength: 1 }
+
+  premises:
+    type: object
+    additionalProperties: false
+    description: Professional use of premises made available to the company (e.g. home office agreement).
+    properties:
+      enabled: { type: boolean }
+      professional_ratio: { type: number, minimum: 0, maximum: 1 }
+      regime: { type: string, enum: [free, rent] }
+      signed: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+      validated_by: { type: string, enum: [accountant, self, pending] }
+      document: { type: string, description: Workspace-relative path of the agreement. }
+
+  known_merchants:
+    type: array
+    description: >
+      Recurring merchants of the company, matched against receipts by name, trade name, VAT number,
+      SIREN, then aliases (case-, accent-, punctuation- and legal-form-insensitive). Each entry is a
+      structured object. A bare string is the deprecated pre-2026 form: it is still accepted so old
+      workspaces load, `config check` warns on it, and `accountant migrate` (2026-merchants-1)
+      converts it to `{id, name}`. Category, GL account, VAT rate and identifiers are checked
+      against the active country pack by `config check`.
+    items:
+      if: { type: string }
+      then: { type: string, minLength: 1 }
+      else: { $ref: '#/$defs/known_merchant' }
+
+  records:
+    type: object
+    additionalProperties: false
+    description: >
+      Where the append-mostly records live, as workspace-relative paths (no absolute path, no `..`).
+      Settled decisions and open questions are NOT stored in accountant.yaml: this file stays a stable,
+      rarely edited profile. Both keys are optional; a missing file means an empty list.
+    properties:
+      decisions:
+        type: string
+        minLength: 1
+        default: decisions.yaml
+        description: YAML file of settled accounting/tax positions (schema accountant-decisions.schema.yaml).
+      open_questions:
+        type: string
+        minLength: 1
+        default: open-questions.yaml
+        description: YAML file of questions still to settle (schema accountant-open-questions.schema.yaml).
+
+$defs:
+  known_merchant:
+    type: object
+    additionalProperties: false
+    required: [id, name]
+    properties:
+      id: { type: string, pattern: '^[a-z0-9-]+$', maxLength: 64, description: Stable slug, unique across entries. }
+      name: { type: string, minLength: 1, description: Usual (legal or trade) name. }
+      aliases:
+        type: array
+        description: Other spellings seen on receipts. Unique across all merchants, compared without case, accents, punctuation or legal form.
+        items: { type: string, minLength: 1 }
+      country: { type: string, pattern: '^[A-Z]{2}$', description: ISO 3166-1 alpha-2 country of the merchant. }
+      siren: { type: string, pattern: '^\d{9}$', description: French company id (checked with Luhn when the pack enables it). }
+      vat_number: { type: string, pattern: '^[A-Z]{2}[0-9A-Z]{2,12}$', description: EU VAT number, no spaces. }
+      category: { type: string, minLength: 1, description: Category id from the receipt taxonomy. }
+      gl_account: { type: string, pattern: '^\d{3,10}$', description: GL account; must exist in the pack chart unless allow_custom_gl. }
+      allow_custom_gl: { type: boolean, description: Accept a gl_account outside the pack chart (reported as GL_CUSTOM). }
+      vat_rate_pct: { type: number, minimum: 0, maximum: 100, description: Usual VAT rate; checked for plausibility against the pack. }
+      reverse_charge: { type: boolean, description: Purchases are usually reverse-charged (autoliquidation). }
+      business_link: { type: string, minLength: 1, description: Why these purchases are professional. }
+      notes: { type: string }
+
+# France: dedicated identifiers and vocabularies. Other countries: free text, no FR identifiers.
+if:
+  properties:
+    country: { const: FR }
+  required: [country]
+then:
+  properties:
+    company:
+      required: [siren]
+      properties:
+        legal_form: { enum: [EURL, SASU, SARL, SAS, SA, SCI, EI, other] }
+        siren: { type: string, pattern: '^\d{9}$' }
+        siret: { type: string, pattern: '^\d{14}$' }
+        manager_status: { type: string, enum: [tns_majority, minority, salaried, other] }
+        activity:
+          properties:
+            ape_code: { type: string }
+    fiscal:
+      required: [tax_regime, vat_regime]
+      properties:
+        tax_regime: { enum: [is_simplified, is_normal, ir_real, micro] }
+        vat_regime: { enum: [ca3_monthly, ca3_quarterly, ca12_annual, franchise] }
+else:
+  properties:
+    company:
+      properties:
+        siren: false
+        siret: false
+        manager_status: false
+        activity:
+          properties:
+            ape_code: false

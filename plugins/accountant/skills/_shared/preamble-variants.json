@@ -1,0 +1,12 @@
+{
+  "accountant-cli": "notice",
+  "inbox-dispatch": "gated",
+  "project-bootstrap": "notice",
+  "receipt-describe": "gated",
+  "receipt-enrich": "gated",
+  "revolut-cli": "notice",
+  "revolut-receipt-attach": "gated",
+  "revolut-receipt-attach-cli": "gated",
+  "tiime-receipt-upload": "gated",
+  "workspace-configure": "exempt"
+}

@@ -1,0 +1,26 @@
+{
+  "judgment_version": 1,
+  "category": "restaurant",
+  "short_description": "Client lunch",
+  "gl_account": {
+    "number": "625710"
+  },
+  "corporate_tax": {
+    "status": "yes",
+    "reason": "Business meal with a client.",
+    "references": [
+      "cgi-39-1"
+    ]
+  },
+  "vat": {
+    "status": "yes",
+    "recoverable_amount": 6
+  },
+  "alerts": [
+    {
+      "code": "POSSIBLE_DOUBLE_BILLING",
+      "message": "Check the meal is not rebilled to the client."
+    }
+  ],
+  "summary": "Client lunch."
+}

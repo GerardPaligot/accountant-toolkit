@@ -1,0 +1,11 @@
+# Example decisions.yaml (generic placeholder data): the file linked from `records.decisions` in accountant.yaml.
+# Settled accounting/tax positions, authoritative. Manage it with `accountant config add|set|unset decisions`
+# (comments are preserved). Rationale longer than one line goes in the markdown file named by `ref`.
+schema_version: 1
+decisions:
+  - id: D-001
+    date: "2026-01-15"
+    topic: meals
+    decision: Client meals are deductible with the guest list noted on the receipt.
+    status: settled
+    validated_by: accountant
